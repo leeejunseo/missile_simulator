@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>공군 레이더 탐지 및 미사일 궤도 시뮬레이터</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0a1428, #1e3c72);
+            color: #00ff41;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #00ff41;
+        }
+
+        .header h1 {
+            color: #00ff41;
+            font-size: 24px;
+            text-shadow: 0 0 10px #00ff41;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #00ff41;
+        }
+
+        .control-group h3 {
+            color: #ffaa00;
+            margin-bottom: 12px;
+            font-size: 14px;
+            text-transform: uppercase;
+            border-bottom: 1px solid #ffaa00;
+            padding-bottom: 5px;
+        }
+
+        .input-group {
+            margin-bottom: 10px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 3px;
+            color: #00ff41;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #00ff41;
+            border-radius: 3px;
+            background: rgba(0, 0, 0, 0.9);
+            color: #00ff41;
+            font-size: 11px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            outline: none;
+            box-shadow: 0 0 5px #00ff41;
+            background: rgba(0, 20, 0, 0.9);
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #ff0040, #ff4080);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+            margin: 3px;
+            text-transform: uppercase;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 3px 10px rgba(255, 0, 64, 0.5);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #0080ff, #40a0ff);
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 3px 10px rgba(0, 128, 255, 0.5);
+        }
+
+        .simulation-area {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .canvas-container {
+            flex: 2;
+            background: rgba(0, 0, 0, 0.9);
+            border-radius: 8px;
+            padding: 10px;
+            border: 2px solid #00ff41;
+            position: relative;
+        }
+
+        #simulationCanvas {
+            border: 1px solid #004400;
+            border-radius: 5px;
+            background: radial-gradient(circle at center, #001100, #000000);
+        }
+
+        .radar-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 150px;
+            height: 150px;
+            background: radial-gradient(circle, rgba(0, 255, 65, 0.1), transparent);
+            border: 2px solid #00ff41;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .radar-sweep {
+            position: absolute;
+            width: 2px;
+            height: 75px;
+            background: linear-gradient(to top, transparent, #00ff41);
+            transform-origin: bottom center;
+            animation: radarSweep 2s linear infinite;
+        }
+
+        @keyframes radarSweep {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .info-panel {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.9);
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid #00ff41;
+            max-height: 700px;
+            overflow-y: auto;
+        }
+
+        .info-section {
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(0, 20, 0, 0.5);
+            border-radius: 5px;
+            border-left: 3px solid #00ff41;
+        }
+
+        .info-section h4 {
+            color: #ffaa00;
+            margin-bottom: 8px;
+            font-size: 12px;
+            text-transform: uppercase;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .status-item {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px;
+            border-radius: 5px;
+            text-align: center;
+            border: 1px solid #004400;
+        }
+
+        .status-value {
+            font-size: 16px;
+            font-weight: bold;
+            color: #00ff41;
+            font-family: 'Courier New', monospace;
+        }
+
+        .status-label {
+            font-size: 9px;
+            color: #888888;
+            text-transform: uppercase;
+        }
+
+        .radar-warning {
+            background: rgba(255, 0, 64, 0.3);
+            border: 2px solid #ff0040;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            text-align: center;
+            font-weight: bold;
+            animation: pulse 1s infinite;
+            color: #ff0040;
+        }
+
+        .radar-contact {
+            background: rgba(255, 170, 0, 0.3);
+            border: 2px solid #ffaa00;
+            padding: 8px;
+            border-radius: 5px;
+            margin-bottom: 8px;
+            text-align: center;
+            font-weight: bold;
+            color: #ffaa00;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.02); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: 5px;
+            border: 1px solid #004400;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+        }
+
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 2px;
+        }
+
+        .coordinates {
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            color: #00ff41;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 1400px) {
+            .control-panel {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .control-panel {
+                grid-template-columns: 1fr;
+            }
+            
+            .simulation-area {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ 공군 레이더 탐지 및 미사일 궤도 시뮬레이터 ⚡</h1>
+            <p>ROKAF TACTICAL MISSILE DEFENSE SIMULATION SYSTEM</p>
+        </div>
+
+        <div class="control-panel">
+            <div class="control-group">
+                <h3>🚀 발사 매개변수</h3>
+                <div class="input-group">
+                    <label>초기 속도 (m/s)</label>
+                    <input type="number" id="initialVelocity" value="800" min="100" max="3000">
+                </div>
+                <div class="input-group">
+                    <label>발사 고각 (도)</label>
+                    <input type="number" id="launchAngle" value="30" min="0" max="90">
+                </div>
+                <div class="input-group">
+                    <label>발사 위치 X (m)</label>
+                    <input type="number" id="launchX" value="50" min="0" max="900">
+                </div>
+                <div class="input-group">
+                    <label>목표 거리 (m)</label>
+                    <input type="number" id="targetDistance" value="600" min="100" max="800">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>📡 레이더 시스템</h3>
+                <div class="input-group">
+                    <label>레이더 위치 X (m)</label>
+                    <input type="number" id="radarX" value="500" min="100" max="800">
+                </div>
+                <div class="input-group">
+                    <label>레이더 위치 Y (m)</label>
+                    <input type="number" id="radarY" value="400" min="100" max="700">
+                </div>
+                <div class="input-group">
+                    <label>탐지 범위 (m)</label>
+                    <input type="number" id="radarRange" value="300" min="100" max="500">
+                </div>
+                <div class="input-group">
+                    <label>회전 속도 (RPM)</label>
+                    <input type="number" id="radarRpm" value="12" min="5" max="30">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>🌍 환경 조건</h3>
+                <div class="input-group">
+                    <label>날씨 조건</label>
+                    <select id="weather">
+                        <option value="clear">맑음 (Clear)</option>
+                        <option value="rain">비 (Rain)</option>
+                        <option value="fog">안개 (Fog)</option>
+                        <option value="storm">폭풍 (Storm)</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>바람 속도 (m/s)</label>
+                    <input type="number" id="windSpeed" value="5" min="0" max="30">
+                </div>
+                <div class="input-group">
+                    <label>바람 방향 (도)</label>
+                    <input type="number" id="windDirection" value="90" min="0" max="360">
+                </div>
+                <div class="input-group">
+                    <label>중력 가속도 (m/s²)</label>
+                    <input type="number" id="gravity" value="9.81" min="9.7" max="9.9" step="0.01">
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3>⚙️ 시뮬레이션 제어</h3>
+                <button class="btn" onclick="startSimulation()">🚀 발사</button>
+                <button class="btn btn-secondary" onclick="pauseSimulation()">⏸️ 일시정지</button>
+                <button class="btn btn-secondary" onclick="resetSimulation()">🔄 리셋</button>
+                <div class="input-group" style="margin-top: 10px;">
+                    <label>시뮬레이션 속도</label>
+                    <select id="simSpeed">
+                        <option value="0.5">0.5x</option>
+                        <option value="1" selected>1.0x</option>
+                        <option value="2">2.0x</option>
+                        <option value="5">5.0x</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="simulation-area">
+            <div class="canvas-container">
+                <canvas id="simulationCanvas" width="1000" height="800"></canvas>
+                <div class="radar-display">
+                    <div class="radar-sweep"></div>
+                    <div style="color: #00ff41; font-size: 10px; z-index: 10;">RADAR</div>
+                </div>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #ff0040;"></div>
+                        <span>미사일</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #00ff41;"></div>
+                        <span>궤적</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #0080ff;"></div>
+                        <span>레이더</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: rgba(0, 255, 65, 0.2);"></div>
+                        <span>레이더 빔</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #444444;"></div>
+                        <span>지형</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-panel">
+                <div class="status-grid">
+                    <div class="status-item">
+                        <div class="status-value" id="currentTime">0.00</div>
+                        <div class="status-label">시간 (초)</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-value" id="currentAltitude">0</div>
+                        <div class="status-label">고도 (m)</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-value" id="currentSpeed">0</div>
+                        <div class="status-label">속도 (m/s)</div>
+                    </div>
+                    <div class="status-item">
+                        <div class="status-value" id="distanceToTarget">0</div>
+                        <div class="status-label">비행거리 (m)</div>
+                    </div>
+                </div>
+
+                <div id="radarWarning" class="radar-warning hidden">
+                    🚨 RADAR CONTACT - 목표물 탐지
+                </div>
+
+                <div id="radarContact" class="radar-contact hidden">
+                    📡 TRACKING - 목표물 추적중
+                </div>
+
+                <div class="info-section">
+                    <h4>📊 궤도 데이터</h4>
+                    <div class="coordinates">
+                        <p>위치: X=<span id="posX">0</span>m, Y=<span id="posY">0</span>m</p>
+                        <p>속도: Vx=<span id="velX">0</span>m/s, Vy=<span id="velY">0</span>m/s</p>
+                        <p>최대고도: <span id="maxAltitude">-</span> m</p>
+                        <p>예상착지: <span id="predictedRange">-</span> m</p>
+                        <p>비행시간: <span id="totalFlightTime">-</span> s</p>
+                    </div>
+                </div>
+
+                <div class="info-section">
+                    <h4>📡 레이더 상태</h4>
+                    <div class="coordinates">
+                        <p>스캔모드: <span id="radarMode">SEARCH</span></p>
+                        <p>회전각도: <span id="radarAngle">0</span>°</p>
+                        <p>목표거리: <span id="targetRange">-</span> m</p>
+                        <p>방위각: <span id="targetBearing">-</span>°</p>
+                        <p>탐지확률: <span id="detectionProb">-</span>%</p>
+                        <p>신호강도: <span id="signalStrength">-</span> dBm</p>
+                    </div>
+                </div>
+
+                <div class="info-section">
+                    <h4>🌦️ 환경 영향</h4>
+                    <div class="coordinates">
+                        <p>날씨효과: <span id="weatherEffect">NORMAL</span></p>
+                        <p>바람영향: <span id="windEffect">0</span> m/s</p>
+                        <p>대기밀도: <span id="airDensity">1.225</span> kg/m³</p>
+                        <p>온도: <span id="temperature">15</span> °C</p>
+                        <p>습도: <span id="humidity">60</span> %</p>
+                    </div>
+                </div>
+
+                <div class="info-section">
+                    <h4>⚡ 시스템 상태</h4>
+                    <div class="coordinates">
+                        <p>시뮬상태: <span id="simStatus">READY</span></p>
+                        <p>프레임율: <span id="frameRate">60</span> FPS</p>
+                        <p>계산정밀도: <span id="precision">HIGH</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class MilitaryRadarSimulator {
+            constructor() {
+                this.canvas = document.getElementById('simulationCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.isRunning = false;
+                this.isPaused = false;
+                this.animationId = null;
+                
+                // 미사일 물리 상태
+                this.missile = {
+                    x: 0, y: 0, 
+                    vx: 0, vy: 0,
+                    ax: 0, ay: 0,
+                    trail: [],
+                    active: false,
+                    launched: false,
+                    mass: 500, // kg
+                    dragCoeff: 0.47,
+                    crossSection: 0.1 // m²
+                };
+                
+                // 레이더 시스템
+                this.radar = {
+                    x: 500, y: 400,
+                    range: 300,
+                    angle: 0,
+                    rpm: 12,
+                    beamWidth: Math.PI / 6, // 30도
+                    detecting: false,
+                    trackingTarget: false,
+                    lastDetectionTime: -1,
+                    sweepHistory: []
+                };
+                
+                // 물리 상수
+                this.physics = {
+                    gravity: 9.81,
+                    airDensity: 1.225, // kg/m³ at sea level
+                    windSpeed: 5,
+                    windDirection: Math.PI / 2, // 90도
+                    temperature: 15, // °C
+                    humidity: 0.6
+                };
+                
+                // 시뮬레이션 설정
+                this.time = 0;
+                this.deltaTime = 1/60; // 60 FPS
+                this.simSpeed = 1.0;
+                
+                // 환경 설정
+                this.weather = 'clear';
+                this.weatherEffects = {
+                    clear: { radarAttenuation: 1.0, windMultiplier: 1.0 },
+                    rain: { radarAttenuation: 0.8, windMultiplier: 1.3 },
+                    fog: { radarAttenuation: 0.6, windMultiplier: 0.8 },
+                    storm: { radarAttenuation: 0.4, windMultiplier: 2.0 }
+                };
+                
+                this.setupCanvas();
+                this.updateUI();
+            }
+
+            setupCanvas() {
+                this.ctx.fillStyle = '#000000';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                this.drawTerrain();
+                this.drawGrid();
+                this.drawRadarSystem();
+                this.drawLaunchSite();
+            }
+
+            drawGrid() {
+                this.ctx.strokeStyle = 'rgba(0, 255, 65, 0.1)';
+                this.ctx.lineWidth = 0.5;
+                
+                // 격자 그리기 (100m 단위)
+                for (let x = 0; x <= this.canvas.width; x += 100) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, this.canvas.height);
+                    this.ctx.stroke();
+                }
+                
+                for (let y = 0; y <= this.canvas.height; y += 100) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(0, y);
+                    this.ctx.lineTo(this.canvas.width, y);
+                    this.ctx.stroke();
+                }
+
+                // 좌표 표시
+                this.ctx.fillStyle = 'rgba(0, 255, 65, 0.3)';
+                this.ctx.font = '8px Courier New';
+                for (let x = 100; x < this.canvas.width; x += 200) {
+                    this.ctx.fillText(x + 'm', x - 10, this.canvas.height - 5);
+                }
+                for (let y = 100; y < this.canvas.height - 20; y += 200) {
+                    this.ctx.fillText((this.canvas.height - y) + 'm', 5, y + 5);
+                }
+            }
+
+            drawTerrain() {
+                // 지면
+                this.ctx.fillStyle = '#1a4a1a';
+                this.ctx.fillRect(0, this.canvas.height - 30, this.canvas.width, 30);
+                
+                // 산악 지형
+                this.ctx.fillStyle = '#2d4a2d';
+                this.ctx.beginPath();
+                this.ctx.moveTo(0, this.canvas.height);
+                this.ctx.lineTo(0, this.canvas.height - 100);
+                this.ctx.lineTo(200, this.canvas.height - 150);
+                this.ctx.lineTo(400, this.canvas.height - 80);
+                this.ctx.lineTo(600, this.canvas.height - 120);
+                this.ctx.lineTo(800, this.canvas.height - 60);
+                this.ctx.lineTo(1000, this.canvas.height - 40);
+                this.ctx.lineTo(1000, this.canvas.height);
+                this.ctx.closePath();
+                this.ctx.fill();
+            }
+
+            drawLaunchSite() {
+                const x = parseFloat(document.getElementById('launchX').value) || 50;
+                const y = this.canvas.height - 30; // 지면 위치
+                
+                // 발사대 (지면에 위치)
+                this.ctx.fillStyle = '#ff4040';
+                this.ctx.fillRect(x - 15, y - 15, 30, 15);
+                
+                // 발사각 표시선
+                const angle = (parseFloat(document.getElementById('launchAngle').value) || 30) * Math.PI / 180;
+                this.ctx.strokeStyle = 'rgba(255, 64, 64, 0.6)';
+                this.ctx.lineWidth = 2;
+                this.ctx.beginPath();
+                this.ctx.moveTo(x, y - 15);
+                this.ctx.lineTo(
+                    x + Math.cos(angle) * 50,
+                    y - 15 - Math.sin(angle) * 50
+                );
+                this.ctx.stroke();
+                
+                // 표시
+                this.ctx.fillStyle = '#ffffff';
+                this.ctx.font = '10px Courier New';
+                this.ctx.fillText('LAUNCH', x - 20, y - 20);
+            }
+
+            drawRadarSystem() {
+                const x = this.radar.x;
+                const y = this.radar.y;
+                const range = this.radar.range;
+                
+                // 레이더 커버리지 (전체 원)
+                this.ctx.strokeStyle = 'rgba(0, 128, 255, 0.2)';
+                this.ctx.lineWidth = 1;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, range, 0, 2 * Math.PI);
+                this.ctx.stroke();
+                
+                // 레이더 빔 (회전하는 섹터)
+                const beamStart = this.radar.angle - this.radar.beamWidth / 2;
+                const beamEnd = this.radar.angle + this.radar.beamWidth / 2;
+                
+                this.ctx.fillStyle = 'rgba(0, 255, 65, 0.2)';
+                this.ctx.beginPath();
+                this.ctx.moveTo(x, y);
+                this.ctx.arc(x, y, range, beamStart, beamEnd);
+                this.ctx.closePath();
+                this.ctx.fill();
+                
+                // 레이더 안테나
+                this.ctx.fillStyle = '#0080ff';
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 20, 0, 2 * Math.PI);
+                this.ctx.fill();
+                
+                // 안테나 방향 표시
+                this.ctx.strokeStyle = '#00ff41';
+                this.ctx.lineWidth = 3;
+                this.ctx.beginPath();
+                this.ctx.moveTo(x, y);
+                this.ctx.lineTo(
+                    x + Math.cos(this.radar.angle) * 30,
+                    y + Math.sin(this.radar.angle) * 30
+                );
+                this.ctx.stroke();
+                
+                // 레이더 라벨
+                this.ctx.fillStyle = '#ffffff';
+                this.ctx.font = '10px Courier New';
+                this.ctx.fillText('RADAR', x - 20, y - 30);
+                
+                // 스캔 히스토리 (페이딩 트레일)
+                this.radar.sweepHistory.forEach((sweep, index) => {
+                    const alpha = (index + 1) / this.radar.sweepHistory.length * 0.3;
+                    this.ctx.strokeStyle = `rgba(0, 255, 65, ${alpha})`;
+                    this.ctx.lineWidth = 1;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, y);
+                    this.ctx.lineTo(
+                        x + Math.cos(sweep.angle) * range,
+                        y + Math.sin(sweep.angle) * range
+                    );
+                    this.ctx.stroke();
+                });
+            }
+
+            updateParameters() {
+                // 미사일 초기 설정 (발사대에서 시작)
+                this.missile.x = parseFloat(document.getElementById('launchX').value) || 50;
+                this.missile.y = this.canvas.height - 30; // 지면에서 발사
+                
+                const velocity = parseFloat(document.getElementById('initialVelocity').value) || 800;
+                const angle = (parseFloat(document.getElementById('launchAngle').value) || 30) * Math.PI / 180;
+                
+                // 포물선 궤도를 위한 초기 속도 설정 (Y축 아래방향이 양수)
+                this.missile.vx = velocity * Math.cos(angle);
+                this.missile.vy = -velocity * Math.sin(angle); // 위쪽 발사이므로 음수
+                
+                this.missile.ax = 0;
+                this.missile.ay = 0;
+                this.missile.trail = [];
+                this.missile.active = true;
+                this.missile.launched = true;
+                
+                console.log(`Initial velocity: vx=${this.missile.vx.toFixed(2)}, vy=${this.missile.vy.toFixed(2)}`);
+                
+                // 레이더 설정
+                this.radar.x = parseFloat(document.getElementById('radarX').value) || 500;
+                this.radar.y = parseFloat(document.getElementById('radarY').value) || 400;
+                this.radar.range = parseFloat(document.getElementById('radarRange').value) || 300;
+                this.radar.rpm = parseFloat(document.getElementById('radarRpm').value) || 12;
+                this.radar.detecting = false;
+                this.radar.trackingTarget = false;
+                this.radar.sweepHistory = [];
+                this.radar.lastDetectionTime = -1;
+                
+                // 물리/환경 설정
+                this.physics.gravity = parseFloat(document.getElementById('gravity').value) || 9.81;
+                this.physics.windSpeed = parseFloat(document.getElementById('windSpeed').value) || 5;
+                this.physics.windDirection = (parseFloat(document.getElementById('windDirection').value) || 90) * Math.PI / 180;
+                this.weather = document.getElementById('weather').value || 'clear';
+                this.simSpeed = parseFloat(document.getElementById('simSpeed').value) || 1.0;
+                
+                this.time = 0;
+            }
+
+            updateMissilePhysics() {
+                if (!this.missile.active) return;
+                
+                const dt = this.deltaTime * this.simSpeed;
+                
+                // 중력은 항상 아래 방향으로 작용 (Y축은 아래가 양수)
+                let gravityAccel = this.physics.gravity;
+                
+                // 공기 저항 계산
+                const speed = Math.sqrt(this.missile.vx * this.missile.vx + this.missile.vy * this.missile.vy);
+                let dragAccelX = 0, dragAccelY = 0;
+                
+                if (speed > 0) {
+                    const dragForce = 0.5 * this.physics.airDensity * speed * speed * this.missile.crossSection * this.missile.dragCoeff;
+                    dragAccelX = -(dragForce / this.missile.mass) * (this.missile.vx / speed);
+                    dragAccelY = -(dragForce / this.missile.mass) * (this.missile.vy / speed);
+                }
+                
+                // 바람 영향
+                const weatherEffect = this.weatherEffects[this.weather];
+                const windAccelX = this.physics.windSpeed * Math.cos(this.physics.windDirection) * weatherEffect.windMultiplier * 0.01;
+                const windAccelY = this.physics.windSpeed * Math.sin(this.physics.windDirection) * weatherEffect.windMultiplier * 0.01;
+                
+                // 총 가속도 계산
+                this.missile.ax = dragAccelX + windAccelX;
+                this.missile.ay = gravityAccel + dragAccelY + windAccelY;
+                
+                // 속도 업데이트
+                this.missile.vx += this.missile.ax * dt;
+                this.missile.vy += this.missile.ay * dt;
+                
+                // 위치 업데이트
+                this.missile.x += this.missile.vx * dt;
+                this.missile.y += this.missile.vy * dt;
+                
+                // 디버그 로그 (처음 몇 프레임만)
+                if (this.time < 1.0) {
+                    console.log(`Time: ${this.time.toFixed(2)}, Position: (${this.missile.x.toFixed(1)}, ${this.missile.y.toFixed(1)}), Velocity: (${this.missile.vx.toFixed(1)}, ${this.missile.vy.toFixed(1)}), Accel: (${this.missile.ax.toFixed(2)}, ${this.missile.ay.toFixed(2)})`);
+                }
+                
+                // 궤적 저장
+                this.missile.trail.push({
+                    x: this.missile.x, 
+                    y: this.missile.y,
+                    time: this.time
+                });
+                
+                // 궤적 길이 제한
+                if (this.missile.trail.length > 300) {
+                    this.missile.trail.shift();
+                }
+                
+                // 착지 확인 (지면 높이에 도달하면)
+                const groundLevel = this.canvas.height - 30;
+                if (this.missile.y >= groundLevel && this.time > 0.5) { // 0.5초 후부터 착지 확인
+                    this.missile.active = false;
+                    this.missile.y = groundLevel; // 정확한 착지점
+                    console.log(`Missile landed at x=${this.missile.x.toFixed(1)} after ${this.time.toFixed(1)}s`);
+                    this.stopSimulation();
+                }
+                
+                // 화면 밖으로 나간 경우
+                if (this.missile.x < -100 || this.missile.x > this.canvas.width + 100) {
+                    this.missile.active = false;
+                    this.stopSimulation();
+                }
+            }
+
+            updateRadarSystem() {
+                // 레이더 회전
+                const rotationSpeed = (this.radar.rpm / 60) * 2 * Math.PI; // rad/s
+                this.radar.angle += rotationSpeed * this.deltaTime * this.simSpeed;
+                
+                // 각도 정규화
+                if (this.radar.angle >= 2 * Math.PI) {
+                    this.radar.angle -= 2 * Math.PI;
+                }
+                
+                // 스캔 히스토리 업데이트
+                this.radar.sweepHistory.push({
+                    angle: this.radar.angle,
+                    time: this.time
+                });
+                
+                if (this.radar.sweepHistory.length > 10) {
+                    this.radar.sweepHistory.shift();
+                }
+                
+                // 미사일 탐지 확인
+                if (this.missile.active) {
+                    this.checkRadarDetection();
+                }
+            }
+
+            checkRadarDetection() {
+                const dx = this.missile.x - this.radar.x;
+                const dy = this.missile.y - this.radar.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const bearing = Math.atan2(dy, dx);
+                
+                // 거리 내 확인
+                if (distance > this.radar.range) {
+                    this.radar.detecting = false;
+                    this.radar.trackingTarget = false;
+                    return;
+                }
+                
+                // 빔 각도 내 확인
+                let angleDiff = Math.abs(bearing - this.radar.angle);
+                if (angleDiff > Math.PI) angleDiff = 2 * Math.PI - angleDiff;
+                
+                const inBeam = angleDiff <= this.radar.beamWidth / 2;
+                
+                if (inBeam) {
+                    // 환경 조건에 따른 탐지 확률
+                    const weatherEffect = this.weatherEffects[this.weather];
+                    const rangeEffect = 1 - (distance / this.radar.range) * 0.7;
+                    const detectionProb = rangeEffect * weatherEffect.radarAttenuation * 100;
+                    
+                    this.radar.detecting = Math.random() * 100 < detectionProb;
+                    
+                    if (this.radar.detecting) {
+                        this.radar.trackingTarget = true;
+                        this.radar.lastDetectionTime = this.time;
+                        this.radar.targetRange = distance;
+                        this.radar.targetBearing = bearing * 180 / Math.PI;
+                        this.radar.detectionProbability = Math.round(detectionProb);
+                        this.radar.signalStrength = Math.round(-30 - 20 * Math.log10(distance / 100));
+                    }
+                } else {
+                    this.radar.detecting = false;
+                }
+            }
+
+            draw() {
+                // 캔버스 초기화 (페이딩 효과)
+                this.ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                this.drawTerrain();
+                this.drawGrid();
+                this.drawLaunchSite();
+                this.drawRadarSystem();
+                
+                // 미사일 궤적 그리기
+                if (this.missile.trail.length > 1) {
+                    this.ctx.strokeStyle = '#00ff41';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.beginPath();
+                    
+                    for (let i = 0; i < this.missile.trail.length; i++) {
+                        const point = this.missile.trail[i];
+                        const alpha = (i + 1) / this.missile.trail.length;
+                        
+                        if (i === 0) {
+                            this.ctx.moveTo(point.x, point.y);
+                        } else {
+                            this.ctx.lineTo(point.x, point.y);
+                        }
+                    }
+                    this.ctx.stroke();
+                }
+                
+                // 미사일 그리기
+                if (this.missile.active) {
+                    // 미사일 본체
+                    this.ctx.fillStyle = this.radar.detecting ? '#ff0040' : '#ff8040';
+                    this.ctx.beginPath();
+                    this.ctx.arc(this.missile.x, this.missile.y, 6, 0, 2 * Math.PI);
+                    this.ctx.fill();
+                    
+                    // 미사일 방향 벡터
+                    const angle = Math.atan2(this.missile.vy, this.missile.vx);
+                    this.ctx.strokeStyle = '#ffffff';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(this.missile.x, this.missile.y);
+                    this.ctx.lineTo(
+                        this.missile.x + Math.cos(angle) * 20,
+                        this.missile.y + Math.sin(angle) * 20
+                    );
+                    this.ctx.stroke();
+                    
+                    // 탐지시 강조 효과
+                    if (this.radar.detecting) {
+                        this.ctx.strokeStyle = 'rgba(255, 0, 64, 0.8)';
+                        this.ctx.lineWidth = 1;
+                        this.ctx.beginPath();
+                        this.ctx.arc(this.missile.x, this.missile.y, 15, 0, 2 * Math.PI);
+                        this.ctx.stroke();
+                        
+                        // 레이더 빔 라인
+                        this.ctx.strokeStyle = 'rgba(255, 170, 0, 0.6)';
+                        this.ctx.lineWidth = 1;
+                        this.ctx.beginPath();
+                        this.ctx.moveTo(this.radar.x, this.radar.y);
+                        this.ctx.lineTo(this.missile.x, this.missile.y);
+                        this.ctx.stroke();
+                    }
+                }
+                
+                // 예상 착지점 표시 (간단한 포물선 계산)
+                if (this.missile.active) {
+                    const predictedRange = this.calculateRange();
+                    if (predictedRange > 0 && predictedRange < this.canvas.width) {
+                        this.ctx.strokeStyle = 'rgba(255, 255, 0, 0.5)';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.beginPath();
+                        this.ctx.arc(predictedRange, this.canvas.height - 30, 10, 0, 2 * Math.PI);
+                        this.ctx.stroke();
+                        
+                        this.ctx.fillStyle = '#ffff00';
+                        this.ctx.font = '8px Courier New';
+                        this.ctx.fillText('예상착지', predictedRange - 20, this.canvas.height - 40);
+                    }
+                }
+            }
+
+            calculateRange() {
+                // 포물선 궤도로 착지점 예측 (2차함수 사용)
+                const g = this.physics.gravity;
+                const x0 = parseFloat(document.getElementById('launchX').value) || 50;
+                const velocity = parseFloat(document.getElementById('initialVelocity').value) || 800;
+                const angle = (parseFloat(document.getElementById('launchAngle').value) || 30) * Math.PI / 180;
+                
+                const vx0 = velocity * Math.cos(angle);
+                const vy0 = velocity * Math.sin(angle); // 위쪽 발사 (양수로 계산)
+                
+                // 포물선 비행시간: t = 2*vy0/g
+                const flightTime = (2 * vy0) / g;
+                
+                // 예상 착지 X 좌표
+                const predictedX = x0 + vx0 * flightTime;
+                
+                return predictedX;
+            }
+
+            updateUI() {
+                // 기본 상태
+                document.getElementById('currentTime').textContent = this.time.toFixed(2);
+                
+                if (this.missile.active) {
+                    const altitude = Math.max(0, this.canvas.height - this.missile.y - 30);
+                    const speed = Math.sqrt(this.missile.vx * this.missile.vx + this.missile.vy * this.missile.vy);
+                    const launchX = parseFloat(document.getElementById('launchX').value) || 50;
+                    const flightDistance = Math.abs(this.missile.x - launchX);
+                    
+                    document.getElementById('currentAltitude').textContent = Math.round(altitude);
+                    document.getElementById('currentSpeed').textContent = Math.round(speed);
+                    document.getElementById('distanceToTarget').textContent = Math.round(flightDistance);
+                    
+                    // 상세 궤도 데이터
+                    document.getElementById('posX').textContent = Math.round(this.missile.x);
+                    document.getElementById('posY').textContent = Math.round(altitude);
+                    document.getElementById('velX').textContent = Math.round(this.missile.vx);
+                    document.getElementById('velY').textContent = Math.round(-this.missile.vy);
+                    
+                    const maxAlt = this.missile.trail.length > 0 ? 
+                        Math.max(...this.missile.trail.map(p => Math.max(0, this.canvas.height - p.y - 30))) : altitude;
+                    document.getElementById('maxAltitude').textContent = Math.round(maxAlt);
+                    
+                    const predictedRange = this.calculateRange();
+                    document.getElementById('predictedRange').textContent = Math.round(predictedRange);
+                    document.getElementById('totalFlightTime').textContent = this.time.toFixed(1);
+                }
+                
+                // 레이더 상태
+                document.getElementById('radarMode').textContent = this.radar.trackingTarget ? 'TRACK' : 'SEARCH';
+                document.getElementById('radarAngle').textContent = Math.round(this.radar.angle * 180 / Math.PI);
+                
+                if (this.radar.detecting) {
+                    document.getElementById('targetRange').textContent = Math.round(this.radar.targetRange);
+                    document.getElementById('targetBearing').textContent = Math.round(this.radar.targetBearing);
+                    document.getElementById('detectionProb').textContent = this.radar.detectionProbability || 0;
+                    document.getElementById('signalStrength').textContent = this.radar.signalStrength || 0;
+                } else {
+                    document.getElementById('targetRange').textContent = '-';
+                    document.getElementById('targetBearing').textContent = '-';
+                    document.getElementById('detectionProb').textContent = '-';
+                    document.getElementById('signalStrength').textContent = '-';
+                }
+                
+                // 경고 표시
+                const warningElement = document.getElementById('radarWarning');
+                const contactElement = document.getElementById('radarContact');
+                
+                if (this.radar.detecting) {
+                    warningElement.classList.remove('hidden');
+                    contactElement.classList.remove('hidden');
+                } else {
+                    warningElement.classList.add('hidden');
+                    contactElement.classList.add('hidden');
+                }
+                
+                // 환경 상태
+                document.getElementById('weatherEffect').textContent = this.weather.toUpperCase();
+                document.getElementById('windEffect').textContent = this.physics.windSpeed.toFixed(1);
+                document.getElementById('airDensity').textContent = this.physics.airDensity.toFixed(3);
+                document.getElementById('temperature').textContent = this.physics.temperature;
+                document.getElementById('humidity').textContent = Math.round(this.physics.humidity * 100);
+                
+                // 시스템 상태
+                document.getElementById('simStatus').textContent = this.isRunning ? 
+                    (this.isPaused ? 'PAUSED' : 'RUNNING') : 'READY';
+                document.getElementById('frameRate').textContent = Math.round(1 / this.deltaTime);
+                document.getElementById('precision').textContent = 'HIGH';
+            }
+
+            animate() {
+                if (!this.isRunning || this.isPaused) return;
+                
+                this.time += this.deltaTime * this.simSpeed;
+                
+                this.updateMissilePhysics();
+                this.updateRadarSystem();
+                this.draw();
+                this.updateUI();
+                
+                this.animationId = requestAnimationFrame(() => this.animate());
+            }
+
+            start() {
+                this.updateParameters();
+                this.isRunning = true;
+                this.isPaused = false;
+                this.animate();
+            }
+
+            stop() {
+                this.isRunning = false;
+                this.isPaused = false;
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                }
+            }
+
+            pause() {
+                this.isPaused = !this.isPaused;
+                if (!this.isPaused && this.isRunning) {
+                    this.animate();
+                }
+            }
+
+            reset() {
+                this.stop();
+                this.time = 0;
+                this.missile.trail = [];
+                this.missile.active = false;
+                this.missile.launched = false;
+                this.radar.detecting = false;
+                this.radar.trackingTarget = false;
+                this.radar.sweepHistory = [];
+                this.setupCanvas();
+                this.updateUI();
+            }
+
+            stopSimulation() {
+                this.isRunning = false;
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                }
+                
+                setTimeout(() => {
+                    const finalRange = Math.round(this.missile.x);
+                    const flightTime = this.time.toFixed(1);
+                    const maxAlt = this.missile.trail.length > 0 ? 
+                        Math.max(...this.missile.trail.map(p => this.canvas.height - p.y - 30)) : 0;
+                    const detected = this.radar.lastDetectionTime >= 0;
+                    
+                    alert(`
+미사일 궤도 분석 완료
+===================
+비행 시간: ${flightTime}초
+최대 고도: ${Math.round(maxAlt)}m
+착지 지점: ${finalRange}m
+레이더 탐지: ${detected ? '탐지됨' : '미탐지'}
+${detected ? `탐지 시간: ${(this.radar.lastDetectionTime).toFixed(1)}초` : ''}
+                    `);
+                }, 100);
+            }
+        }
+
+        // 전역 시뮬레이터 인스턴스
+        let simulator;
+
+        // 페이지 로드 시 초기화
+        window.addEventListener('load', function() {
+            simulator = new MilitaryRadarSimulator();
+            
+            // 실시간 파라미터 업데이트
+            const inputs = document.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                input.addEventListener('change', function() {
+                    if (simulator && !simulator.isRunning) {
+                        simulator.setupCanvas();
+                        simulator.updateUI();
+                    }
+                });
+            });
+        });
+
+        // 컨트롤 함수들
+        function startSimulation() {
+            if (!simulator) return;
+            simulator.start();
+        }
+
+        function resetSimulation() {
+            if (!simulator) return;
+            simulator.reset();
+        }
+
+        function pauseSimulation() {
+            if (!simulator) return;
+            simulator.pause();
+            
+            const btn = event.target;
+            btn.textContent = simulator.isPaused ? '▶️ 재개' : '⏸️ 일시정지';
+        }
+    </script>
+</body>
+</html>
